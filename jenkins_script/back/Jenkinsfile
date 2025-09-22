@@ -1,0 +1,211 @@
+pipeline {
+    agent {
+        kubernetes {
+            label "gradle-kaniko-${UUID.randomUUID().toString()}"
+            defaultContainer 'gradle'
+            yaml """
+apiVersion: v1
+kind: Pod
+spec:
+  restartPolicy: Never
+  containers:
+    - name: gradle
+      image: gradle:8.9-jdk17
+      command: ['cat']
+      tty: true
+      volumeMounts:
+        - name: gradle-cache
+          mountPath: /home/gradle/.gradle
+    - name: kaniko
+      image: gcr.io/kaniko-project/executor:debug
+      command: ['/busybox/sh','-c','sleep infinity']
+      tty: true
+      volumeMounts:
+        - name: docker-config
+          mountPath: /kaniko/.docker
+        - name: workspace
+          mountPath: /workspace
+  volumes:
+    - name: gradle-cache
+      emptyDir: {}
+    - name: workspace
+      emptyDir: {}
+    - name: docker-config
+      secret:
+        secretName: dockerhub-cred
+        items:
+          - key: .dockerconfigjson
+            path: config.json
+"""
+        }
+    }
+
+    environment {
+        IMAGE_NAME = 'why48382/back'
+        IMAGE_TAG  = "${env.BUILD_NUMBER}"
+    }
+    stages {
+        stage('Checkout') {
+            steps {
+                container('gradle') {
+                    checkout([$class: 'GitSCM',
+            branches: [[name: '*/main']],
+            userRemoteConfigs: [[url: 'https://github.com/beyond-sw-camp/be17-3rd-jamjaris-PhanesEditor']]
+          ])
+                }
+            }
+        }
+
+        stage('Gradle Build') {
+            steps {
+                container('gradle') {
+                    sh '''
+            chmod +x ./gradlew || true
+            ./gradlew --no-daemon clean bootJar
+          '''
+                }
+            }
+        }
+
+        stage('Kaniko Build & Push') {
+            steps {
+                container('kaniko') {
+                    sh """
+            /kaniko/executor \
+              --context=${WORKSPACE} \
+              --dockerfile=${WORKSPACE}/Dockerfile \
+              --destination=${IMAGE_NAME}:${IMAGE_TAG} \
+              --destination=${IMAGE_NAME}:latest \
+              --single-snapshot \
+              --use-new-run \
+              --cache=true \
+              --snapshotMode=redo
+          """
+                }
+            }
+        }
+
+        stage('Result') {
+            steps {
+                echo "Pushed: ${IMAGE_NAME}:${IMAGE_TAG}"
+            }
+        }
+
+        // stage('service check') {
+        //     steps {
+        //         sh """
+        //             ssh ${SSH_HOST} 'kubectl get svc back-svc -n default -o wide | grep -p "green"'
+        //         """
+        //         script {
+        //             def serviceLaver = sh(
+        //                 script: "ssh ${KUBE_HOST} 'kubectl get svc back-svc -n default -o wide | grep -p "green"",
+        //                 returnStdout: true
+        //             ).trim()
+
+        //             if (serviceLaver == "green") {
+        //                 new_build = "green"
+        //                 old_build = "blue"
+        //             } else {
+        //                 new_build = "blue"
+        //                 old_build = "green"
+        //             }
+        //         }
+        //     }
+        // }
+
+        stage('SSH') {
+            steps {
+                script {
+                    sshPublisher(
+                        publishers: [
+                            sshPublisherDesc(
+                                configName: 'K8S_Master_deploy',
+                                verbose: true,
+                                transfers: [
+                                    sshTransfer(
+                                        execCommand: '''
+if kubectl get svc backend-svc -n default -o wide | grep -q "green"; then
+  CURRENT_VER="green"
+  NEXT_VER="blue"
+else
+  CURRENT_VER="blue"
+  NEXT_VER="green"
+fi
+
+cat <<EOF | kubectl apply -f -
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-deployment-${NEXT_VER}
+  namespace: default
+  labels:
+    type: backend
+    ver: ${NEXT_VER}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      type: backend
+      ver: ${NEXT_VER}
+  template:
+    metadata:
+      labels:
+        type: backend
+        ver: ${NEXT_VER}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+        - name: app
+          image: why48382/back:latest
+          envFrom:
+          - configMapRef:
+             name: back-env
+          ports:
+            - containerPort: 8080
+          livenessProbe:
+            httpGet:
+              path: /test
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            successThreshold: 3
+EOF
+
+kubectl -n default rollout status deploy/backend-deployment-${NEXT_VER} --timeout=180s
+
+cat <<EOF | kubectl apply -f -
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-svc
+  namespace: default
+spec:
+  type: LoadBalancer
+  selector:
+    type: backend
+    ver: ${NEXT_VER}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+EOF
+
+kubectl -n default scale deploy/backend-deployment-${CURRENT_VER} --replicas=0
+'''
+                                    )
+                                ]
+                            )
+                        ]
+                    )
+                }
+            }
+        }
+    }
+}
+

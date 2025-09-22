@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-svc
+  namespace: default
+spec:
+  type: LoadBalancer
+  selector:
+    type: backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

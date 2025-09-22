@@ -1,0 +1,182 @@
+pipeline {
+  agent {
+    kubernetes {
+      label "node-kaniko-${UUID.randomUUID().toString()}"
+      defaultContainer 'node'
+      yaml """
+apiVersion: v1
+kind: Pod
+spec:
+  restartPolicy: Never
+  containers:
+    - name: node
+      image: node:22.17.1-bullseye
+      command: ['cat']
+      tty: true
+    - name: kaniko
+      image: gcr.io/kaniko-project/executor:debug
+      command: ['/busybox/sh','-c','sleep infinity']
+      tty: true
+      volumeMounts:
+        - name: docker-config
+          mountPath: /kaniko/.docker
+        - name: workspace
+          mountPath: /workspace
+  volumes:
+    - name: workspace
+      emptyDir: {}
+    - name: docker-config
+      secret:
+        secretName: dockerhub-cred
+        items:
+          - key: .dockerconfigjson
+            path: config.json
+"""
+    }
+  }
+
+  environment {
+    IMAGE_NAME = 'why48382/front'
+    IMAGE_TAG  = "${env.BUILD_NUMBER}"
+  }
+  stages {
+    stage('Checkout') {
+      steps {
+        container('node') {
+          checkout([$class: 'GitSCM',
+            branches: [[name: '*/main']],
+            userRemoteConfigs: [[url: 'https://github.com/beyond-sw-camp/be17-2nd-jamjaris-PhanesEditor']]
+          ])
+        }
+      }
+    }
+
+    stage('Gradle Build') {
+      steps {
+        container('node') {
+          dir('phanesVueLee') {
+            sh '''
+              npm i
+              npm run build
+            '''
+          }
+        }
+      }
+    }
+
+    stage('Kaniko Build & Push') {
+      steps {
+        container('kaniko') {
+          dir('phanesVueLee') {
+              sh """
+            /kaniko/executor \
+              --context=${WORKSPACE}/phanesVueLee \
+              --dockerfile=${WORKSPACE}/phanesVueLee/Dockerfile \
+              --destination=${IMAGE_NAME}:${IMAGE_TAG} \
+              --destination=${IMAGE_NAME}:latest \
+              --single-snapshot \
+              --use-new-run \
+              --cache=true \
+              --snapshotMode=redo
+          """
+          }
+        }
+      }
+    }
+
+    stage('SSH') {
+            steps{
+                script{
+                    sshPublisher(
+                        publishers: [
+                            sshPublisherDesc(
+                                configName: 'K8S_Master',
+                                verbose: true,
+                                transfers: [
+                                    sshTransfer(
+                                        execCommand: '''
+if kubectl get svc frontend-svc -n default -o wide | grep -q "green"; then
+  CURRENT_VER="green"
+  NEXT_VER="blue"
+else
+  CURRENT_VER="blue"
+  NEXT_VER="green"
+fi
+
+# Deployment 적용
+cat <<EOF | kubectl apply -f -
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-deployment-${NEXT_VER}
+  namespace: default
+  labels:
+    type: frontend
+    ver: ${NEXT_VER}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      type: frontend
+      ver: ${NEXT_VER}
+  template:
+    metadata:
+      labels:
+        type: frontend
+        ver: ${NEXT_VER}
+    spec:
+      terminationGracePeriodSeconds: 0
+      containers:
+        - name: app
+          image: why48382/front:latest
+          ports:
+            - containerPort: 80
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            successThreshold: 3
+EOF
+
+# 롤아웃 대기 (이름 통일)
+kubectl -n default rollout status deploy/frontend-deployment-${NEXT_VER} --timeout=180s
+
+# Service 적용 (이름/selector 통일)
+cat <<EOF | kubectl apply -f -
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-svc
+  namespace: default
+spec:
+  type: LoadBalancer
+  selector:
+    type: frontend
+    ver: ${NEXT_VER}
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+EOF
+
+# 이전 버전 스케일 다운
+kubectl -n default scale deploy/frontend-deployment-${CURRENT_VER} --replicas=0
+'''
+                                    )
+                                ]
+                            )
+                        ]
+                    )
+                }
+            }
+        }
+  }
+}
