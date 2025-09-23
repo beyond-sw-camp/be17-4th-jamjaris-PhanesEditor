@@ -85,9 +85,9 @@ spec:
     }
 
     stage('SSH') {
-            steps{
-                script{
-                    sshPublisher(
+      steps {
+        script {
+          sshPublisher(
                         publishers: [
                             sshPublisherDesc(
                                 configName: 'K8S_Master',
@@ -175,13 +175,13 @@ kubectl -n default scale deploy/frontend-deployment-${CURRENT_VER} --replicas=0
                             )
                         ]
                     )
-                }
-            }
         }
+      }
+    }
   }
       post {
       success {
-        container('gradle') {
+        container('node') {
           withCredentials([string(credentialsId: 'Discord_Webhook', variable: 'DISCORD')]) {
           sh """
               curl -H "Content-Type: application/json" \
@@ -193,7 +193,7 @@ kubectl -n default scale deploy/frontend-deployment-${CURRENT_VER} --replicas=0
         }
       }
       failure  {
-        container('gradle') {
+        container('node') {
           withCredentials([string(credentialsId: 'Discord_Webhook', variable: 'DISCORD')]) {
           sh """
               curl -H "Content-Type: application/json" \
@@ -204,5 +204,5 @@ kubectl -n default scale deploy/frontend-deployment-${CURRENT_VER} --replicas=0
           }
         }
       }
-    }
+      }
 }
