@@ -54,13 +54,13 @@ SSH로 kubenetes master PC에 접속
 
 ## 젠킨스 파일
 
-[프론트 젠킨스 파일](jenkins_script/front/Jenkinsfile)  
-[백엔드 젠킨스 파일](jenkins_script/back/Jenkinsfile)
+[프론트 젠킨스 파일](cicd/front/Jenkinsfile)  
+[백엔드 젠킨스 파일](cicd/back/Jenkinsfile)
 
 ## K8S 매니페스트
 
-[프론트 디플로이먼트](manifest/front/deployment.yml)  
-[프론트 서비스](manifest/front/service.yml)
+[프론트 디플로이먼트](k8s/front/deployment.yml)  
+[프론트 서비스](k8s/front/service.yml)
 
-[백엔드 디플로이먼트](manifest/back/deployment.yml)  
-[백엔드 서비스](manifest/back/service.yml)
+[백엔드 디플로이먼트](k8s/back/deployment.yml)  
+[백엔드 서비스](k8s/back/service.yml)
