@@ -26,7 +26,7 @@
 
 ## CI/CD 아키텍처
 
-![아키텍처 이미지](architecture/CI_CD.png)
+![아키텍처 이미지](doc/CI_CD.png)
 
 ## 배포 과정, 무중단 배포 방식
 
