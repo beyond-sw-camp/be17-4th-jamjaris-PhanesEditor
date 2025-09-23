@@ -76,9 +76,7 @@
    - 신버전 Deployment 생성(Blue/Green 병행)
    - 헬스체크 후 서비스 라우팅 전환
    - 이슈 시 즉시 구버전으로 롤백
-
-> 자세한 전략: [블루/그린 방식으로 배포](https://github.com/beyond-sw-camp/be17-4th-jamjaris-PhanesEditor/wiki/%EB%B8%94%EB%A3%A8-%EA%B7%B8%EB%A6%B0-%EB%B0%A9%EC%8B%9D-%EC%8B%9C%EB%82%98%EB%A6%AC%EC%98%A4)
-
+   
 ---
 
 ## 🧩 Jenkins 파이프라인
