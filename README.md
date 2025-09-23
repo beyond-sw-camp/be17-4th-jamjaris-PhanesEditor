@@ -33,9 +33,9 @@
 ## 동작 화면
 
 백엔드 배포  
-![백엔드 배포](doc/gif/back.gif)  
+![백엔드 배포](doc/gif/back_deploy.gif)  
 프론트 배포  
-![프론트 배포](doc/gif/front.gif)  
+![프론트 배포](doc/gif/front_deploy.gif)  
 
 ## 배포 과정, 무중단 배포 방식 시나리오
 
