@@ -28,7 +28,14 @@
 
 ![아키텍처 이미지](doc/CI_CD.png)
 
-## 배포 과정, 무중단 배포 방식
+## 아키텍처 설명
+
+## 동작 화면
+
+(백엔드 배포)[doc/gif/back.gif]  
+(프론트 배포)[doc/gif/front.gif]
+
+## 배포 과정, 무중단 배포 방식 시나리오
 
 **1.push**  
 GitHub 프로젝트 main 브랜치에 push 발생  
@@ -46,11 +53,7 @@ git clone 지정한 GitHub의 프로젝트를 클론실행
 kaniko를 통해 docker image 생성  
 kaniko를 통해 docker hub 에 push  
 SSH로 kubenetes master PC에 접속  
-블루/그린 방식으로 배포  
-
-## 동작 화면
-
-
+[블루/그린 방식으로 배포](https://github.com/beyond-sw-camp/be17-4th-jamjaris-PhanesEditor/wiki/%EB%B8%94%EB%A3%A8-%EA%B7%B8%EB%A6%B0-%EB%B0%A9%EC%8B%9D-%EC%8B%9C%EB%82%98%EB%A6%AC%EC%98%A4)
 
 ## 젠킨스 파일
 
