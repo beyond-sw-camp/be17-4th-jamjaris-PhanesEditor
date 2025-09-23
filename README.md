@@ -47,6 +47,15 @@
 
 ---
 
+
+## 🟢 무중단 동작 화면
+
+| 프론트 배포 | 백엔드 배포 |
+| --- | --- |
+| ![프론트 배포](doc/gif/front_deploy.gif) | ![백엔드 배포](doc/gif/back_deploy.gif) |
+
+---
+
 ## ⚙️ 전체 동작 흐름
 
 1. **개발자 → GitHub**
@@ -68,14 +77,6 @@
    - 이슈 시 즉시 구버전으로 롤백
 
 > 자세한 전략: [블루/그린 방식으로 배포](https://github.com/beyond-sw-camp/be17-4th-jamjaris-PhanesEditor/wiki/%EB%B8%94%EB%A3%A8-%EA%B7%B8%EB%A6%B0-%EB%B0%A9%EC%8B%9D-%EC%8B%9C%EB%82%98%EB%A6%AC%EC%98%A4)
-
----
-
-## 🟢 무중단 동작 화면
-
-| 프론트 배포 | 백엔드 배포 |
-| --- | --- |
-| ![프론트 배포](doc/gif/front_deploy.gif) | ![백엔드 배포](doc/gif/back_deploy.gif) |
 
 ---
 
